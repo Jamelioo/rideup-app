@@ -15,7 +15,7 @@ import { DEMO_MODE } from '../../lib/demoMode'
 const route = useRoute()
 const router = useRouter()
 const rideId = computed(() => route.params.rideId)
-const { user, needsLogin } = useAuth()
+const { needsLogin } = useAuth()
 
 const STAR_LABELS = ['', 'Terrible', 'Bad', 'OK', 'Good', 'Great']
 const COMPLIMENTS = ['Great conversation', 'Clean car', 'Smooth driving', 'Good music', 'Safe driving', 'Friendly']

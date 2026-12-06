@@ -403,9 +403,7 @@ test('my-rides redirects to login when not authenticated', async ({ page }) => {
 test('phone mockup hidden on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
-  // The phone mockup div has class "hidden md:flex" so should not be visible
-  const mockup = page.locator('text=Where are you going?').first()
-  // The booking widget "Where to?" should be visible but the phone mockup text shouldn't
+  // The booking widget should be visible on a phone
   await expect(page.getByText('Pickup location')).toBeVisible()
 })
 
@@ -573,4 +571,23 @@ test('landing pages never show sample quotes or demand numbers', async ({ page }
     await expect(page.getByRole('heading', { name: 'What riders say' })).toHaveCount(0)
     await expect(page.getByText(/ride requests in Nassau|RideUp rider$/)).toHaveCount(0)
   }
+})
+
+test('the app still loads when the browser blocks storage (private mode, some in-app browsers)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = window.localStorage
+    // The app's own code gets a SecurityError, as on a phone that blocks storage. The test server's developer
+    // tools (vue-router's devtools, never in the live site) still get storage.
+    Object.defineProperty(window, 'localStorage', {
+      get() {
+        if (new Error().stack.includes('/node_modules/')) return real
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      },
+    })
+  })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/book')
+  await expect(page.getByRole('heading', { name: 'Where to?' })).toBeVisible()
+  expect(errors).toEqual([])
 })

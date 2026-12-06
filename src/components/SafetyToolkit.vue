@@ -5,7 +5,7 @@ import ReportSafety from './ReportSafety.vue'
 
 import { EMERGENCY_NUMBER } from '../lib/policy'
 
-const props = defineProps({
+defineProps({
   isOpen: { type: Boolean, default: false },
   ride: { type: Object, default: () => ({}) },
   role: { type: String, default: 'rider' }, // drivers can't create rider share links

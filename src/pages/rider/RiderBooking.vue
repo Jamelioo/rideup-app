@@ -579,7 +579,6 @@ async function requestRide() {
 
   if (DEMO_MODE) {
     const fare = fareEstimates.value[selectedVehicle.value]
-    const vehicleName = VEHICLE_TYPES.find(v => v.id === selectedVehicle.value)?.name || 'RideUp Ride'
     await new Promise((r) => setTimeout(r, 600))
     emit('requested', {
       id: 'demo-' + Date.now(),

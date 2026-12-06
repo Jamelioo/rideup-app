@@ -24,8 +24,6 @@ watch(() => props.visible, (val) => {
   }
 })
 
-const isPreset = ['Home', 'Work'].includes(props.presetLabel) || (props.place && ['Home', 'Work'].includes(props.place.label))
-
 function handleSave() {
   if (!address.value.trim()) return
   const finalLabel = label.value.trim() || 'Saved Place'
