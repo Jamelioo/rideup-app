@@ -1,4 +1,5 @@
 import { admin } from '../_auth.js'
+import { webPushState } from '../_push.js'
 
 const CRON_STALE_SECONDS = 5 * 60
 const DB_TIMEOUT_MS = 5000
@@ -8,7 +9,8 @@ const DB_TIMEOUT_MS = 5000
 export default async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).json({ error: 'Method not allowed' })
   res.setHeader('Cache-Control', 'no-store')
-  const out = { ok: false, database: 'unknown', background_job: 'unknown', checked_at: new Date().toISOString() }
+  // push is reported but doesn't decide ok: rides work without notifications.
+  const out = { ok: false, database: 'unknown', background_job: 'unknown', push: webPushState, checked_at: new Date().toISOString() }
   if (!admin) return res.status(503).json({ ...out, database: 'not configured' })
   try {
     // Always answer within a few seconds: an uptime monitor gives up after ~30 s and then only says "timeout".

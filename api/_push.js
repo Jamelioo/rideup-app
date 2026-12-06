@@ -2,10 +2,27 @@ import webpush from 'web-push'
 import { admin } from './_auth.js'
 import { sendNativePush, apnsConfigured, fcmConfigured } from './_nativePush.js'
 
-const enabled = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && admin)
-if (enabled) {
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:support@rideupnassau.com', process.env.VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY)
+// Keys pasted into a settings screen often pick up a space, a line break or quote marks: those are removed.
+export const cleanKey = (value) => String(value ?? '').trim().replace(/^["']+|["']+$/g, '').trim()
+
+// Sets up web push. A key that still isn't valid turns web push off (and says why in the logs and /api/health)
+// instead of throwing here, which would stop every route that sends a notification, and the background job, from
+// starting at all.   Returns 'ok' | 'not configured' | 'invalid keys'.
+export function setUpWebPush(env = process.env, lib = webpush) {
+  const publicKey = cleanKey(env.VAPID_PUBLIC_KEY)
+  const privateKey = cleanKey(env.VAPID_PRIVATE_KEY)
+  if (!publicKey || !privateKey) return 'not configured'
+  try {
+    lib.setVapidDetails(cleanKey(env.VAPID_SUBJECT) || 'mailto:support@rideupnassau.com', publicKey, privateKey)
+    return 'ok'
+  } catch (err) {
+    console.error('Web push is off: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY are not a valid pair.', err.message)
+    return 'invalid keys'
+  }
 }
+
+export const webPushState = setUpWebPush()
+const enabled = webPushState === 'ok' && Boolean(admin)
 
 // Sends a push notification to every device a user has registered: browsers / Home Screen apps (web push)
 // and the App Store / Google Play apps (APNs / FCM). Best-effort: never throws, and removes devices the
