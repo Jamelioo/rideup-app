@@ -1,6 +1,8 @@
 import { admin, requireUser, isAdmin, isStaff, fail } from '../_auth.js'
 import { rateLimit } from '../_rateLimit.js'
 import { logAdminAction } from '../_audit.js'
+import { pushToUser } from '../_push.js'
+import { sendEmail } from '../_email.js'
 
 const checkRate = rateLimit({ maxRequests: 30, windowMs: 60_000 })
 const ROLES = ['admin', 'support']
@@ -11,6 +13,7 @@ const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`)
 // the staff table mirrors them for listing and for who gets ride alerts.
 //   { action: 'me' }                      staff: make sure I'm listed (returns my row)
 //   { action: 'alerts', on }              staff: turn my own ride alerts on or off
+//   { action: 'test' }                    staff: send myself a test ride alert (notification and email)
 //   { action: 'add', email, role }        admin: give an existing RideUp account a role
 //   { action: 'role', userId, role }      admin: change someone's role
 //   { action: 'remove', userId }          admin: take someone off the team
@@ -39,6 +42,15 @@ export default async function handler(req, res) {
       const { data, error } = await admin.from('staff').update({ ride_alerts: !!req.body.on }).eq('user_id', user.id).select('*').maybeSingle()
       if (error) throw error
       return res.status(200).json({ me: data })
+    }
+
+    if (action === 'test') {
+      // The same notification and email a real ride request sends, to this person only, so they can check their
+      // phone gets it before a rider books.
+      const pushed = await pushToUser(user.id, { title: 'Test: new ride request', body: 'This is how a ride request alert looks. Tap to open Live.', url: '/admin/live', tag: 'admin-test-alert' })
+      const emailed = user.email ? await sendEmail({ to: user.email, subject: 'RideUp: Test ride alert',
+        html: '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;color:#191f1c"><h2 style="margin:0 0 12px">Test ride alert</h2><p>Ride request alerts will arrive at this address as a backup to phone notifications.</p></div>' }) : false
+      return res.status(200).json({ pushed, emailed })
     }
 
     if (!isAdmin(user)) return res.status(403).json({ error: 'Only admins can change the team.' })
