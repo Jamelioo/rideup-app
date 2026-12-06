@@ -1,7 +1,8 @@
 import { supabase, supabaseConfigured } from './supabase'
 import { isNativeApp, enableNativePush, disableNativePush, nativePushStatus } from './nativePush'
 
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY
+// Trimmed: a key pasted into Vercel with a space, a line break or quote marks still works.
+const VAPID_PUBLIC_KEY = String(import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim().replace(/^["']+|["']+$/g, '').trim()
 
 export const pushSupported = () => (supabaseConfigured && isNativeApp()) ||
   Boolean(VAPID_PUBLIC_KEY && supabaseConfigured && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)
