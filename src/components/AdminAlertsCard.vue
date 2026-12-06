@@ -14,15 +14,25 @@ const error = ref('')
 onMounted(async () => {
   if (DEMO_MODE) { me.value = { ride_alerts: true }; device.value = 'off'; return }
   device.value = await pushStatus().catch(() => 'unavailable')
+  let res
   try {
-    const res = await apiPost('/api/admin-team', { action: 'me' })
-    const body = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(body.error || 'failed')
-    me.value = body.me
+    res = await apiPost('/api/admin-team', { action: 'me' })
   } catch {
-    error.value = 'Ride alerts need database update 016.'
+    error.value = 'Couldn’t reach RideUp. Check your connection, then reload this page.'
+    return
   }
+  const body = await res.json().catch(() => ({}))
+  if (res.ok) me.value = body.me
+  else error.value = loadProblem(res.status, body.error)
 })
+
+// What to tell the team member when their alert settings can't load (the server's words when it has some).
+function loadProblem(status, serverError) {
+  if (status === 401) return 'Your login has expired. Log out and back in to load ride alerts.'
+  if (status === 403) return 'Ride alerts are for the RideUp team. Log in with your team account.'
+  if (serverError && !/^Something went wrong/.test(serverError)) return serverError
+  return 'Couldn’t load ride alerts just now. Reload this page in a minute.'
+}
 
 async function toggle() {
   busy.value = true

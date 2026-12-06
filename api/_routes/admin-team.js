@@ -35,6 +35,8 @@ export default async function handler(req, res) {
       const { data, error } = await admin.from('staff')
         .upsert({ user_id: user.id, email: user.email || null, role: user.app_metadata.role }, { onConflict: 'user_id' })
         .select('*').single()
+      // No staff table: migration 016 hasn't run. Said only in that case; anything else is a real error.
+      if (error && ['PGRST205', '42P01'].includes(error.code)) return res.status(503).json({ error: 'Ride alerts need database update 016.' })
       if (error) throw error
       return res.status(200).json({ me: data })
     }
