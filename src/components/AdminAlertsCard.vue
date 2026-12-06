@@ -39,6 +39,26 @@ async function toggle() {
   }
 }
 
+// Sends this person the same alert a ride request would, so they can check their phone before a rider books.
+const testResult = ref('')
+async function sendTest() {
+  busy.value = true
+  testResult.value = ''
+  error.value = ''
+  try {
+    if (DEMO_MODE) { testResult.value = 'Demo mode: nothing is sent.'; return }
+    const res = await apiPost('/api/admin-team', { action: 'test' })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(body.error || 'Couldn’t send a test alert.')
+    const devices = body.pushed ? `Sent to ${body.pushed} device${body.pushed === 1 ? '' : 's'}. Check your phone.` : 'No device got it: turn on notifications on your phone (below), then try again.'
+    testResult.value = `${devices} ${body.emailed ? 'A test email is on its way too.' : 'No email was sent (email isn’t set up).'}`
+  } catch (err) {
+    error.value = err.message
+  } finally {
+    busy.value = false
+  }
+}
+
 async function enableDevice() {
   busy.value = true
   await enablePushNotifications()
@@ -67,6 +87,8 @@ async function enableDevice() {
       </template>
       <p v-else-if="device === 'blocked'" class="text-[var(--color-text-secondary)]">Notifications are blocked for RideUp in this browser’s settings. Emails still come.</p>
       <p v-else class="text-[var(--color-text-secondary)]">This browser can’t show notifications (on iPhone, add RideUp to the Home Screen). Emails still come.</p>
+      <button @click="sendTest" :disabled="busy" class="mt-3 h-9 px-3 rounded-lg border border-[var(--color-border)] font-semibold disabled:opacity-50">Send a test alert</button>
+      <p v-if="testResult" class="mt-1 text-[var(--color-text-secondary)]" role="status">{{ testResult }}</p>
       <p class="mt-2 text-xs text-[var(--color-text-muted)]">One browser gets notifications for one account. If you also drive, turn these on in a different browser or device from the one you drive with, or your driver alerts move here.</p>
     </div>
     <p v-if="error" class="mt-2 text-[var(--color-danger)]" role="alert">{{ error }}</p>

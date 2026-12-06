@@ -591,3 +591,9 @@ test('the app still loads when the browser blocks storage (private mode, some in
   await expect(page.getByRole('heading', { name: 'Where to?' })).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('team members can send themselves a test ride alert', async ({ page }) => {
+  await page.goto('/admin/team')
+  await page.getByRole('button', { name: 'Send a test alert' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Demo mode: nothing is sent.' })).toBeVisible()
+})
