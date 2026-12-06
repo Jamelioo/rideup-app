@@ -3,6 +3,8 @@ import { Resend } from 'resend'
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 const FROM = process.env.EMAIL_FROM || 'RideUp <noreply@rideupnassau.com>'
+// The emails say "reply to this email": replies go to support, not to the no-reply sender.
+export const REPLY_TO = process.env.EMAIL_REPLY_TO || 'support@rideupnassau.com'
 
 export const escapeHtml = (s) =>
   String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -13,7 +15,7 @@ const money = (cents) => '$' + ((cents || 0) / 100).toFixed(2)
 export async function sendEmail({ to, subject, html }) {
   if (!resend || !to) return false
   try {
-    await resend.emails.send({ from: FROM, to, subject, html })
+    await resend.emails.send({ from: FROM, replyTo: REPLY_TO, to, subject, html })
     return true
   } catch (err) {
     console.error('Email send failed:', err.message)

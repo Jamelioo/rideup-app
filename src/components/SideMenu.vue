@@ -36,7 +36,6 @@ const emit = defineEmits(['close'])
 
 const isLoggedIn = computed(() => !!user.value)
 const displayName = computed(() => user.value?.user_metadata?.name || 'Rider')
-const displayEmail = computed(() => user.value?.email || '')
 const initials = computed(() =>
   displayName.value
     .split(' ')

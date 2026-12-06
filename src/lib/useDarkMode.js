@@ -1,6 +1,10 @@
 import { ref, watchEffect } from 'vue'
 
-const mode = ref(localStorage.getItem('theme') || 'system') // 'light' | 'dark' | 'system'
+// Storage can be blocked (private browsing, some in-app browsers): then the theme simply follows the system.
+function savedMode() {
+  try { return localStorage.getItem('theme') } catch { return null }
+}
+const mode = ref(savedMode() || 'system') // 'light' | 'dark' | 'system'
 
 function applyTheme() {
   const isDark =
@@ -21,7 +25,7 @@ export function useDarkMode() {
 
   function setMode(newMode) {
     mode.value = newMode
-    localStorage.setItem('theme', newMode)
+    try { localStorage.setItem('theme', newMode) } catch { /* not remembered: storage blocked */ }
     applyTheme()
   }
 

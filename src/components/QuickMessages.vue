@@ -1,5 +1,5 @@
 <script setup>
-const props = defineProps({
+defineProps({
   messages: {
     type: Array,
     default: () => ["I'm here", 'On my way', 'Running late', "Can't find you", 'Please wait'],

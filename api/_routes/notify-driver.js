@@ -1,9 +1,7 @@
 import { Resend } from 'resend'
-import { admin as supabase, requireUser, isAdmin } from '../_auth.js'
+import { admin as supabase, requireUser, isAdmin, fail } from '../_auth.js'
 import { rateLimit } from '../_rateLimit.js'
-
-const escapeHtml = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+import { escapeHtml, REPLY_TO } from '../_email.js'
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 const checkRate = rateLimit({ maxRequests: 5, windowMs: 60_000 })
@@ -35,7 +33,7 @@ export default async function handler(req, res) {
       .from('drivers')
       .select('name, email, auth_user_id, review_note')
       .eq('id', driverId)
-      .single()
+      .maybeSingle()
 
     if (!driver || !driver.email) {
       return res.status(200).json({ sent: false, reason: 'No email on file' })
@@ -83,6 +81,7 @@ export default async function handler(req, res) {
     if (resend) {
       await resend.emails.send({
         from: fromAddress,
+        replyTo: REPLY_TO,
         to: driver.email,
         subject: template.subject,
         html: template.html,
@@ -94,7 +93,6 @@ export default async function handler(req, res) {
     console.log(`[NOTIFY] ${type} for driver ${driverId} skipped`)
     res.status(200).json({ sent: false, reason: 'No email service configured (add RESEND_API_KEY)' })
   } catch (err) {
-    console.error('Notify error:', err.message)
-    res.status(500).json({ error: 'Failed to send notification' })
+    return fail(res, 'Notify driver error', err)
   }
 }

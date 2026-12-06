@@ -119,12 +119,6 @@ async function handleDelete() {
 function goBack() {
   backOr(router, '/profile')
 }
-
-function getIcon(label) {
-  if (label === 'Home') return 'home'
-  if (label === 'Work') return 'work'
-  return 'star'
-}
 </script>
 
 <template>

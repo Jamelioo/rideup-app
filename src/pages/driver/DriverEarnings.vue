@@ -29,7 +29,7 @@ const payouts = ref([])
 
 if (DEMO_MODE) {
   const fake = generateFakeEarnings()
-  items.value = fake.today.map((t, i) => ({ id: t.id, kind: 'trip', at: t.completed_at, label: t.dropoff_address, miles: t.distance_miles, amount: driverPayout(t), tip: 0, processing: false, cash: true, cashCents: t.fare_cents }))
+  items.value = fake.today.map((t) => ({ id: t.id, kind: 'trip', at: t.completed_at, label: t.dropoff_address, miles: t.distance_miles, amount: driverPayout(t), tip: 0, processing: false, cash: true, cashCents: t.fare_cents }))
   summary.value = { balance_cents: -1450, paid_out_cents: 9600 }
   payouts.value = [{ id: 'p1', amount_cents: 9600, method: 'bank_transfer', created_at: new Date(Date.now() - 6 * 86_400_000).toISOString(), reference: 'TX-1042' }]
 }
