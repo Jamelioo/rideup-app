@@ -7,7 +7,10 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuth } from '../lib/useAuth'
 import { applyLandingOffer, landingPill as pill, landingPillReady as pillReady, landingOfferCents as offerCents } from '../lib/landingOffer'
 import { trackStep } from '../lib/funnel'
-import { placeById, tripLink } from '../lib/places'
+import { placeById, tripLink, ISLAND_BOUNDS } from '../lib/places'
+import { setTripDraft } from '../lib/tripDraft'
+import { loadGoogleMaps } from '../lib/useGoogleMaps'
+import { DEMO_MODE } from '../lib/demoMode'
 import { CANCEL_GRACE_SECONDS, DRIVER_CANCEL_CREDIT_CENTS, FREE_WAIT_SECONDS } from '../lib/policy'
 import { calculateFare, formatFare, formatAmount, RATES, AIRPORT_FEE_CENTS, BOOKING_FEE_CENTS } from '../lib/pricing'
 
@@ -27,9 +30,65 @@ applyLandingOffer()
 
 onMounted(() => trackStep('landing'))
 
-// Like Uber: tapping a field opens booking with that field ready to type in.
-function goToBooking(field) {
-  router.push(field ? { path: '/book', query: { focus: field } } : '/book')
+// The booking box takes typing right here, with the same Nassau address suggestions as the booking screen. What
+// they typed or chose goes with them to the booking screen (src/lib/tripDraft.js), which prices it, so nobody
+// types an address twice. Maps loads on the first tap into a field, so the page itself stays as fast as before.
+const pickupField = ref(null)
+const dropoffField = ref(null)
+const chosen = { pickup: null, dropoff: null } // { address, lat, lng, text }: a suggestion they picked
+let mapsStarted = false
+let leaving = false
+
+function startAddressSuggestions() {
+  if (mapsStarted || DEMO_MODE) return
+  mapsStarted = true
+  loadGoogleMaps().then((maps) => {
+    for (const [kind, input] of [['pickup', pickupField.value], ['dropoff', dropoffField.value]]) {
+      if (!input) continue
+      const ac = new maps.places.Autocomplete(input, { bounds: ISLAND_BOUNDS, strictBounds: true, fields: ['formatted_address', 'geometry'] })
+      ac.addListener('place_changed', () => {
+        const place = ac.getPlace()
+        if (!place?.geometry) return // typed, not picked: the booking screen looks it up
+        chosen[kind] = { address: place.formatted_address, lat: place.geometry.location.lat(), lng: place.geometry.location.lng(), text: input.value }
+        if (chosen.pickup && chosen.dropoff) seePrice()
+        else (kind === 'pickup' ? dropoffField.value : pickupField.value)?.focus()
+      })
+    }
+  }).catch(() => { /* no suggestions: what they type still goes to the booking screen */ })
+}
+
+// Editing a chosen address means it's no longer that place.
+function onFieldInput(kind) {
+  const input = kind === 'pickup' ? pickupField.value : dropoffField.value
+  if (chosen[kind] && input?.value !== chosen[kind].text) chosen[kind] = null
+}
+
+function endOf(kind) {
+  const input = kind === 'pickup' ? pickupField.value : dropoffField.value
+  const text = (input?.value || '').trim()
+  if (chosen[kind] && input?.value === chosen[kind].text) return chosen[kind]
+  return text ? { text } : null
+}
+
+// Enter in the pickup moves on to the destination; Enter in the destination shows the price. A short wait lets a
+// suggestion picked with Enter land first.
+function onFieldEnter(kind) {
+  setTimeout(() => {
+    if (leaving) return
+    if (kind === 'pickup' && !endOf('dropoff')) dropoffField.value?.focus()
+    else seePrice()
+  }, 250)
+}
+
+// Off to the booking screen with whatever is filled in; the cursor waits in the first empty field.
+function seePrice() {
+  if (leaving) return
+  const pickup = endOf('pickup')
+  const dropoff = endOf('dropoff')
+  setTripDraft(pickup, dropoff)
+  const focus = !pickup ? 'pickup' : !dropoff ? 'dropoff' : null
+  leaving = true
+  router.push(focus ? { path: '/book', query: { focus } } : '/book').finally(() => { leaving = false })
 }
 
 const waitMinutes = Math.round(FREE_WAIT_SECONDS / 60)
@@ -49,13 +108,14 @@ const PROMISE = [
   { icon: 'shield', title: 'Approved drivers', text: 'See your driver’s name, photo, car and plate before pickup, and share your trip live with family.' },
 ]
 
-// Typical RideUp Go prices with the real rates (src/lib/pricing.js), normal traffic. Each opens booking with the
-// trip filled in and priced for right now (src/lib/places.js).
+// Everyday trips for people who live here, at typical RideUp Go prices with the real rates (src/lib/pricing.js).
+// Miles and minutes are Google Maps' midday driving route (the low end of "typically"), Dec 17 2026. Each opens
+// booking with the trip filled in and priced for right now (src/lib/places.js). Airport trips are on /airport.
 const POPULAR_TRIPS = [
-  { from: 'airport', to: 'cable-beach', miles: 6, minutes: 13 },
-  { from: 'airport', to: 'downtown', miles: 10.5, minutes: 24 },
-  { from: 'cable-beach', to: 'downtown', miles: 6.3, minutes: 18 },
-  { from: 'cruise-port', to: 'paradise-island', miles: 3.5, minutes: 12 },
+  { from: 'carmichael', to: 'downtown', miles: 8, minutes: 22 },
+  { from: 'golden-gates', to: 'marathon-mall', miles: 2.9, minutes: 9 },
+  { from: 'fox-hill', to: 'downtown', miles: 5.5, minutes: 16 },
+  { from: 'yamacraw', to: 'marathon-mall', miles: 5, minutes: 14 },
 ]
 const popularTrips = POPULAR_TRIPS.map((t) => {
   const from = placeById(t.from)
@@ -171,20 +231,26 @@ const showStickyCta = computed(() => !heroInView.value && !finalReached.value)
             See your exact price before you book. No haggling, no card, no app. Every driver is approved by RideUp.
           </p>
 
-          <!-- Booking widget: each field opens booking ready to type, like Uber -->
+          <!-- Booking widget: type here (with address suggestions); the price shows on the booking screen -->
           <div ref="heroCard" class="bg-[var(--color-surface)] rounded-2xl p-4 shadow-lg shadow-black/5 max-w-sm">
             <div class="relative space-y-2 mb-3">
               <span class="absolute left-[21px] top-[22px] bottom-[22px] w-px bg-[var(--color-border)]" aria-hidden="true"></span>
-              <button type="button" @click="goToBooking('pickup')" class="relative w-full flex items-center gap-3 bg-[var(--color-surface-secondary)] rounded-xl px-4 py-3.5 text-left hover:bg-[var(--color-border)] transition-colors">
+              <label class="relative w-full flex items-center gap-3 bg-[var(--color-surface-secondary)] rounded-xl px-4 focus-within:ring-2 focus-within:ring-[#2b8659]/40 transition-shadow">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#2b8659] shrink-0" aria-hidden="true"></span>
-                <span class="text-[16px] text-[var(--color-text-muted)]">Pickup location</span>
-              </button>
-              <button type="button" @click="goToBooking('dropoff')" class="relative w-full flex items-center gap-3 bg-[var(--color-surface-secondary)] rounded-xl px-4 py-3.5 text-left hover:bg-[var(--color-border)] transition-colors">
+                <span class="sr-only">Pickup location</span>
+                <input ref="pickupField" data-field="pickup" type="text" placeholder="Pickup location" autocomplete="off" enterkeyhint="next"
+                       class="w-full min-w-0 bg-transparent py-3.5 text-[16px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] outline-none"
+                       @focus="startAddressSuggestions" @pointerdown="startAddressSuggestions" @input="onFieldInput('pickup')" @keydown.enter.prevent="onFieldEnter('pickup')" />
+              </label>
+              <label class="relative w-full flex items-center gap-3 bg-[var(--color-surface-secondary)] rounded-xl px-4 focus-within:ring-2 focus-within:ring-[#2b8659]/40 transition-shadow">
                 <span class="w-2.5 h-2.5 rounded-sm bg-[var(--color-text-primary)] shrink-0" aria-hidden="true"></span>
-                <span class="text-[16px] text-[var(--color-text-muted)]">Where to?</span>
-              </button>
+                <span class="sr-only">Destination</span>
+                <input ref="dropoffField" data-field="dropoff" type="text" placeholder="Where to?" autocomplete="off" enterkeyhint="go"
+                       class="w-full min-w-0 bg-transparent py-3.5 text-[16px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-muted)] outline-none"
+                       @focus="startAddressSuggestions" @pointerdown="startAddressSuggestions" @input="onFieldInput('dropoff')" @keydown.enter.prevent="onFieldEnter('dropoff')" />
+              </label>
             </div>
-            <button type="button" @click="goToBooking()" class="w-full py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors active:scale-[0.99]">
+            <button type="button" @click="seePrice()" class="w-full py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors active:scale-[0.99]">
               See my price
             </button>
           </div>
@@ -297,8 +363,8 @@ const showStickyCta = computed(() => !heroInView.value && !finalReached.value)
     <!-- POPULAR TRIPS: real prices; each opens booking with the trip filled in and priced -->
     <section class="below-fold bg-[var(--color-surface-secondary)]" aria-labelledby="trips-title">
       <div class="max-w-6xl mx-auto px-5 py-12 md:py-16">
-        <h2 id="trips-title" class="text-[28px] sm:text-[35px] font-bold leading-[1.14] tracking-tight mb-2">Popular trips</h2>
-        <p class="text-[var(--color-text-secondary)] text-[16px] leading-[1.5] mb-7 max-w-xl">Typical RideUp Go prices in normal traffic, including the {{ formatFare(BOOKING_FEE_CENTS) }} booking fee (and the {{ formatFare(AIRPORT_FEE_CENTS) }} airport pickup fee from the airport). Tap a trip to see its exact price now.</p>
+        <h2 id="trips-title" class="text-[28px] sm:text-[35px] font-bold leading-[1.14] tracking-tight mb-2">Everyday trips around Nassau</h2>
+        <p class="text-[var(--color-text-secondary)] text-[16px] leading-[1.5] mb-7 max-w-xl">Typical RideUp Go prices in normal traffic, including the {{ formatFare(BOOKING_FEE_CENTS) }} booking fee. Tap a trip to see its exact price now.</p>
         <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
           <li v-for="trip in popularTrips" :key="trip.key">
             <router-link :to="trip.link" class="flex flex-col h-full bg-[var(--color-surface)] rounded-2xl p-5 hover:shadow-md transition-shadow">
@@ -371,7 +437,7 @@ const showStickyCta = computed(() => !heroInView.value && !finalReached.value)
         <li v-for="line in firstRideStack" :key="line" class="flex gap-2.5"><svg class="w-5 h-5 mt-[2px] shrink-0 text-[var(--color-brand)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>{{ line }}</span></li>
       </ul>
       <div></div>
-      <button type="button" @click="goToBooking()" class="px-10 py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors active:scale-[0.98]">
+      <button type="button" @click="seePrice()" class="px-10 py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors active:scale-[0.98]">
         See my price
       </button>
       <p class="mt-4 text-[14px] text-[var(--color-text-secondary)]">See your exact price in seconds and book in about a minute. No account or app needed.</p>
@@ -453,7 +519,7 @@ const showStickyCta = computed(() => !heroInView.value && !finalReached.value)
             <span class="block font-bold truncate">{{ pill.title }}</span>
             <span class="block text-[var(--color-text-secondary)] truncate">{{ pill.note }}</span>
           </p>
-          <button type="button" @click="goToBooking()" class="py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors" :class="pill ? 'shrink-0 px-6' : 'w-full'">
+          <button type="button" @click="seePrice()" class="py-3.5 bg-[#2b8659] text-white font-bold rounded-xl text-[16px] hover:bg-[#236e49] transition-colors" :class="pill ? 'shrink-0 px-6' : 'w-full'">
             See my price
           </button>
         </div>

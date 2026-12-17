@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test'
 test('landing page loads with headline and booking widget', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('h1')).toContainText('Price locked')
-  await expect(page.getByText('Pickup location')).toBeVisible()
-  await expect(page.getByText('Where to?')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Pickup location' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Destination' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'See my price' }).first()).toBeVisible()
 })
 
@@ -29,16 +29,37 @@ test('the header Book a ride button opens booking', async ({ page }) => {
   await expect(page).toHaveURL('/book')
 })
 
-test('landing fields open booking with that field ready to type in', async ({ page }) => {
+test('landing fields take typing, and booking gets what was typed so nobody types it twice', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Where to?' }).click()
+  await page.getByRole('textbox', { name: 'Pickup location' }).fill('Carmichael Road, Nassau')
+  await page.getByRole('textbox', { name: 'Destination' }).fill('Downtown Nassau, Bay St')
+  await page.getByRole('button', { name: 'See my price' }).first().click()
   await expect(page).toHaveURL('/book')
-  await expect(page.locator('input[data-field="dropoff"]:visible')).toBeFocused()
+  await expect(page.locator('input[data-field="pickup"]:visible')).toHaveValue('Carmichael Road, Nassau')
+  await expect(page.locator('input[data-field="dropoff"]:visible')).toHaveValue('Downtown Nassau, Bay St')
+  await expect(page.getByText(/You pay \$\d+\.\d{2}/).filter({ visible: true }).first()).toBeVisible()
+})
+
+test('landing: only a destination typed, booking waits in the pickup field', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Destination' }).fill('Mall at Marathon')
+  await page.getByRole('textbox', { name: 'Destination' }).press('Enter')
+  await expect(page).toHaveURL('/book')
+  await expect(page.locator('input[data-field="dropoff"]:visible')).toHaveValue('Mall at Marathon')
+  await expect(page.locator('input[data-field="pickup"]:visible')).toBeFocused()
+})
+
+test('landing: Enter in the pickup moves on to the destination', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('textbox', { name: 'Pickup location' }).fill('Fox Hill')
+  await page.getByRole('textbox', { name: 'Pickup location' }).press('Enter')
+  await expect(page.getByRole('textbox', { name: 'Destination' })).toBeFocused()
+  await expect(page).toHaveURL('/')
 })
 
 test('landing shows popular trip prices', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Popular trips' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Everyday trips around Nassau' })).toBeVisible()
   await expect(page.getByText(/^about \$\d+\.\d{2}$/).first()).toBeVisible()
 })
 
@@ -65,12 +86,14 @@ test('every new visitor gets the first-ride offer, and it comes off on the booki
 
 test('a popular trip opens booking with the trip filled in and priced', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('link', { name: /^Airport to Cable Beach about \$\d+\.\d{2} .*See exact price/ }).click()
+  await page.getByRole('link', { name: /^Carmichael Road to Downtown about \$\d+\.\d{2} .*See exact price/ }).click()
   await expect(page).toHaveURL('/book')
-  await expect(page.locator('input[data-field="pickup"]:visible')).toHaveValue(/Lynden Pindling/)
-  await expect(page.locator('input[data-field="dropoff"]:visible')).toHaveValue('Cable Beach, Nassau')
+  await expect(page.locator('input[data-field="pickup"]:visible')).toHaveValue('Carmichael Road, Nassau')
+  await expect(page.locator('input[data-field="dropoff"]:visible')).toHaveValue('Downtown Nassau, Bay Street')
   await expect(page.getByText(/You pay \$\d+\.\d{2}/).filter({ visible: true }).first()).toBeVisible()
   // A neighbourhood pickup asks for the exact spot; the airport doesn't.
+  await page.goto('/book?from=airport&to=cable-beach')
+  await expect(page.locator('input[data-field="pickup"]:visible')).toHaveValue(/Lynden Pindling/)
   await expect(page.getByText('Change this to your exact pickup spot').filter({ visible: true })).toHaveCount(0)
   await page.goto('/book?from=cable-beach&to=downtown')
   await expect(page.getByText('Change this to your exact pickup spot').filter({ visible: true }).first()).toBeVisible()
@@ -91,7 +114,7 @@ test('phones: a "See my price" bar follows the reader until the final call to ac
   await expect(bar).toContainText('First ride $5 off')
   await page.getByRole('heading', { name: 'Your first ride comes with' }).scrollIntoViewIfNeeded()
   await expect(bar).toBeHidden()
-  await page.getByRole('heading', { name: 'Popular trips' }).scrollIntoViewIfNeeded()
+  await page.getByRole('heading', { name: 'Everyday trips around Nassau' }).scrollIntoViewIfNeeded()
   await bar.getByRole('button', { name: 'See my price' }).click()
   await expect(page).toHaveURL('/book')
 })
@@ -404,7 +427,7 @@ test('phone mockup hidden on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/')
   // The booking widget should be visible on a phone
-  await expect(page.getByText('Pickup location')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Pickup location' })).toBeVisible()
 })
 
 test('phone mockup visible on desktop', async ({ page }) => {

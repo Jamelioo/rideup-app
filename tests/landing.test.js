@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { DEFAULT_LANDING_PROMO, featuredCode, offerStep, offerPill, endsLabel } from '../src/lib/landingOfferRules.js'
-import { PLACES, placeById, tripLink } from '../src/lib/places.js'
+import { PLACES, placeById, tripLink, ISLAND_BOUNDS } from '../src/lib/places.js'
+import { setTripDraft, takeTripDraft } from '../src/lib/tripDraft.js'
 import { AIRPORT, isAirportPickup, formatAmount } from '../src/lib/pricing.js'
 import { landingOfferHandler } from '../api/_routes/landing-offer.js'
 
@@ -60,9 +61,14 @@ test('trip links: only known places, with the airport at the airport', () => {
   for (const bad of ['nowhere', '__proto__', 'constructor', 'toString', '', undefined, ['airport'], { id: 'airport' }]) {
     assert.equal(placeById(bad), null, String(bad))
   }
+  const { south, west, north, east } = ISLAND_BOUNDS
   for (const p of Object.values(PLACES)) {
-    assert.ok(p.lat > 24.95 && p.lat < 25.15 && p.lng > -77.55 && p.lng < -77.25, `${p.label} is on New Providence`)
+    assert.ok(p.lat > south && p.lat < north && p.lng > west && p.lng < east, `${p.label} is on New Providence`)
   }
+  for (const id of ['carmichael', 'golden-gates', 'fox-hill', 'yamacraw']) {
+    assert.ok(placeById(id).area && !isAirportPickup(placeById(id)), `${id}: a neighbourhood, no airport fee`)
+  }
+  assert.ok(!placeById('marathon-mall').area, 'the mall is a pickup spot')
   assert.deepEqual(tripLink('airport', 'cable-beach'), { path: '/book', query: { from: 'airport', to: 'cable-beach' } })
 })
 
@@ -115,4 +121,19 @@ test('landing offer endpoint: no offer when it is turned off, missing or expired
   const broken = await call(landingOfferHandler(fakeDb({ error: { message: 'connection refused' } })))
   assert.equal(broken.statusCode, 500)
   assert.equal(broken.headers['Cache-Control'], 'no-store', 'errors are never cached')
+})
+
+test('landing booking box: what was typed or chosen reaches booking once, and nothing else does', () => {
+  setTripDraft({ address: 'Carmichael Rd, Nassau', lat: 25.0128, lng: -77.4035, text: 'Carmichael Rd' }, { text: '  Mall at Marathon ' })
+  assert.deepEqual(takeTripDraft(), {
+    pickup: { address: 'Carmichael Rd, Nassau', lat: 25.0128, lng: -77.4035 },
+    dropoff: { text: 'Mall at Marathon' },
+  })
+  assert.equal(takeTripDraft(), null, 'taken once')
+  setTripDraft(null, { text: '   ' })
+  assert.equal(takeTripDraft(), null, 'nothing typed: booking opens as before')
+  setTripDraft({ address: 'x', lat: NaN, lng: 1 }, { text: 'x'.repeat(500) })
+  const d = takeTripDraft()
+  assert.equal(d.pickup, null, 'a place without a real position is dropped')
+  assert.equal(d.dropoff.text.length, 200)
 })
