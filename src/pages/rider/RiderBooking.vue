@@ -28,7 +28,8 @@ import { riderHasPhone, saveRiderPhone, phoneReminderShown, rememberPhoneReminde
 import { trackRideBooked, trackPriceSeen } from '../../lib/adTracking'
 import { trackStep } from '../../lib/funnel'
 import { applyLandingOffer } from '../../lib/landingOffer'
-import { placeById } from '../../lib/places'
+import { placeById, ISLAND_BOUNDS } from '../../lib/places'
+import { takeTripDraft } from '../../lib/tripDraft'
 import { SCHEDULING_ENABLED } from '../../lib/features'
 import { useAvailability } from '../../lib/useAvailability'
 import { availabilityFor, canBook, unavailableNotice, optionStatus } from '../../lib/availability'
@@ -174,6 +175,7 @@ onMounted(async () => {
     directionsService = new maps.DirectionsService()
     await nextTick()
     setupAutocomplete(maps)
+    resolveCarriedText() // addresses typed on the landing page without picking a suggestion
     maybeCalculateRoute() // a trip a link filled in (prefillTrip) is priced as soon as Maps is ready
     prefillPickupFromLocation()
   } catch (err) {
@@ -182,7 +184,7 @@ onMounted(async () => {
 })
 
 function setupAutocomplete(maps) {
-  const bounds = new maps.LatLngBounds({ lat: 24.95, lng: -77.55 }, { lat: 25.15, lng: -77.25 })
+  const bounds = new maps.LatLngBounds({ lat: ISLAND_BOUNDS.south, lng: ISLAND_BOUNDS.west }, { lat: ISLAND_BOUNDS.north, lng: ISLAND_BOUNDS.east })
   islandBounds = bounds
   autocompleteService = new maps.places.AutocompleteService()
   geocoder = new maps.Geocoder()
@@ -330,6 +332,43 @@ function prefillTrip(from, to) {
 }
 onMounted(applyLinkHints)
 onActivated(applyLinkHints)
+
+// Typed in the landing page's booking box (src/lib/tripDraft.js): a chosen place is filled in and priced like a
+// popular trip; text they typed without choosing a suggestion is shown in its field and looked up like any typed
+// address (resolveTyped), so the rider never types it again.
+const carriedText = { pickup: '', dropoff: '' }
+function applyTripDraft() {
+  const d = takeTripDraft()
+  if (!d) return
+  const place = (end) => (end && end.lat != null ? end : null)
+  prefillTrip(place(d.pickup), place(d.dropoff))
+  for (const kind of ['pickup', 'dropoff']) {
+    const text = d[kind]?.text
+    if (!text) continue
+    if (DEMO_MODE) {
+      if (kind === 'pickup') pickupText.value = text
+      else dropoffText.value = text
+      continue
+    }
+    carriedText[kind] = text
+    const pair = kind === 'pickup' ? [pickupInput.value, pickupInputDesktop.value] : [dropoffInput.value, dropoffInputDesktop.value]
+    for (const el of pair) if (el) el.value = text
+  }
+  if (!DEMO_MODE && pickup.value && !dropoff.value && !carriedText.dropoff) activeInput.value = 'dropoff'
+  resolveCarriedText()
+}
+function resolveCarriedText() {
+  if (!autocompleteService) return // Maps isn't ready yet: called again once it is
+  for (const kind of ['pickup', 'dropoff']) {
+    if (!carriedText[kind]) continue
+    const input = visibleInput(kind)
+    if (input && !input.value) input.value = carriedText[kind]
+    carriedText[kind] = ''
+    if (input) resolveTyped(kind, input)
+  }
+}
+onMounted(applyTripDraft)
+onActivated(applyTripDraft)
 
 async function handleMapTap(latlng) {
   const address = await reverseGeocode(latlng.lat, latlng.lng)
