@@ -142,8 +142,9 @@ const saving = ref(false)
 const formError = ref('')
 const form = reactive({ code: '', amount: '', maxUses: '', expires: '', description: '', firstRideOnly: true })
 
-// The landing page offer: none until an admin picks a code (WELCOME5 was turned off in migration 023).
-const featured = ref(featuredCode(null))
+// The landing page offer: none until an admin picks a code (WELCOME5 was turned off in migration 023). The demo
+// shows WELCOME5, the same offer its landing pages show (src/lib/landingOffer.js).
+const featured = ref(DEMO_MODE ? 'WELCOME5' : featuredCode(null))
 const featureSaving = ref(false)
 const featureError = ref('')
 const featuredStatus = computed(() => {
