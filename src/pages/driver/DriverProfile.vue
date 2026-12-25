@@ -244,7 +244,7 @@ async function changePassword() {
       <div class="mb-6">
         <p class="text-[11px] font-semibold text-[var(--color-text-muted)] uppercase tracking-wider mb-3">How you get paid</p>
         <div class="bg-[var(--color-surface-secondary)] rounded-2xl p-4">
-          <p class="text-[13px] text-[var(--color-text-secondary)]">Riders pay you the fare in cash at drop-off. You keep 70% of the fare; RideUp’s share comes off your balance in <router-link to="/driver/earnings" class="text-[var(--color-brand)] font-semibold">Earnings</router-link>.</p>
+          <p class="text-[13px] text-[var(--color-text-secondary)]">Riders pay you the fare in cash at drop-off. You keep 80% of the fare; RideUp’s share comes off your balance in <router-link to="/driver/earnings" class="text-[var(--color-brand)] font-semibold">Earnings</router-link>.</p>
         </div>
       </div>
 

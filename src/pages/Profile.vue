@@ -9,6 +9,7 @@ import DeleteAccountSheet from '../components/DeleteAccountSheet.vue'
 import { supabase } from '../lib/supabase'
 import { formatPhone, phoneIsVerified } from '../lib/phone'
 import { useSettings } from '../lib/settings'
+import { REFERRALS_ON } from '../lib/discounts'
 import { pushStatus, enablePushNotifications } from '../lib/push'
 
 const router = useRouter()
@@ -229,7 +230,7 @@ async function handleLogout() {
     </div>
 
     <!-- Invite Friends -->
-    <div class="px-5">
+    <div v-if="REFERRALS_ON" class="px-5">
       <button @click="router.push('/referrals')" class="w-full flex items-center justify-between py-4 border-b border-[var(--color-border)]">
         <div class="flex items-center gap-3">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-[var(--color-brand)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">

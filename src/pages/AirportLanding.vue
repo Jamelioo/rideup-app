@@ -4,7 +4,7 @@ import ProofStrip from '../components/ProofStrip.vue'
 import RiderQuotes from '../components/RiderQuotes.vue'
 import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { calculateFare, formatFare, formatAmount, AIRPORT, AIRPORT_FEE_CENTS, BOOKING_FEE_CENTS } from '../lib/pricing'
+import { calculateFare, formatFare, formatAmount, AIRPORT, AIRPORT_FEE_CENTS, AIRPORT_MIN_FARE_CENTS, BOOKING_FEE_CENTS } from '../lib/pricing'
 import { DRIVER_CANCEL_CREDIT_CENTS } from '../lib/policy'
 import { applyLandingOffer, landingPill as pill, landingPillReady as pillReady, landingOfferCents as offerCents } from '../lib/landingOffer'
 import { useSettings } from '../lib/settings'
@@ -40,7 +40,7 @@ const faqs = computed(() => [
   { q: 'Where do I meet my driver?', a: 'Book from the arrivals area. You see your driver’s name, photo, car and plate, and you can message or call them in the app to agree the exact spot.' },
   { q: 'Can I use my phone number from home?', a: 'Yes. Numbers from the Bahamas, the US and Canada work as they are; for anywhere else, start with + and your country code. Your driver uses it to reach you at pickup.' },
   { q: 'Do I need to download an app?', a: 'No. Book right here in your browser with your name and mobile number. No account or card needed.' },
-  { q: 'How much does it cost?', a: `The fares above include the ${formatFare(AIRPORT_FEE_CENTS)} airport pickup fee and the ${formatFare(BOOKING_FEE_CENTS)} booking fee. Your exact price shows before you book and doesn’t change during the trip. At busy times it can cost more, and you see that before you book too.` },
+  { q: 'How much does it cost?', a: `Airport rides start at ${formatAmount(AIRPORT_MIN_FARE_CENTS)}. The fares above include the ${formatFare(AIRPORT_FEE_CENTS)} airport pickup fee and the ${formatFare(BOOKING_FEE_CENTS)} booking fee. Your exact price shows before you book and doesn’t change during the trip. At busy times it can cost more, and you see that before you book too.` },
   { q: 'What if no driver accepts, or my driver cancels?', a: `If no driver accepts, you pay nothing. If your driver cancels, we find you another driver at the same price${credit ? ` and add ${credit} credit to your account` : ''}.` },
   { q: 'Is there room for a group?', a: 'RideUp Go seats up to 4 riders. When RideUp XL is offered, it seats up to 6.' },
 ])

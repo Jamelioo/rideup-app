@@ -9,9 +9,9 @@ import { landingOfferHandler } from '../api/_routes/landing-offer.js'
 const WELCOME5 = { code: 'WELCOME5', amount_cents: 500, description: '$5 off your first ride', first_ride_only: true, expires_at: null }
 const saved = (o) => ({ code: o.code, amount_cents: o.amount_cents, description: o.description })
 
-test('landing offer: WELCOME5 until an admin picks another code, or none', () => {
-  assert.equal(DEFAULT_LANDING_PROMO, 'WELCOME5')
-  assert.equal(featuredCode(null), 'WELCOME5', 'never set')
+test('landing offer: none until an admin picks a code', () => {
+  assert.equal(DEFAULT_LANDING_PROMO, '')
+  assert.equal(featuredCode(null), '', 'never set')
   assert.equal(featuredCode({ value: ' new10 ' }), 'NEW10')
   assert.equal(featuredCode({ value: '' }), '', '"No landing offer"')
   assert.equal(featuredCode({ value: false }), '')
@@ -97,7 +97,7 @@ function call(handler, method = 'GET') {
 }
 
 test('landing offer endpoint: one answer for everyone, cached by the CDN', async () => {
-  const db = fakeDb()
+  const db = fakeDb({ setting: { value: 'WELCOME5' } })
   const res = await call(landingOfferHandler(db))
   assert.equal(res.statusCode, 200)
   assert.deepEqual(res.body, { offer: WELCOME5 })
@@ -112,8 +112,11 @@ test('landing offer endpoint: no offer when it is turned off, missing or expired
   const none = fakeDb({ setting: { value: '' } })
   assert.deepEqual((await call(landingOfferHandler(none))).body, { offer: null })
   assert.equal(none.queries.length, 1, 'no code: promo codes aren’t looked up')
-  assert.deepEqual((await call(landingOfferHandler(fakeDb({ promo: null })))).body, { offer: null }, 'code doesn’t exist')
-  const expired = fakeDb({ promo: { ...WELCOME5, expires_at: '2020-01-01T00:00:00Z' } })
+  const unset = fakeDb()
+  assert.deepEqual((await call(landingOfferHandler(unset))).body, { offer: null }, 'never set: no offer')
+  assert.equal(unset.queries.length, 1)
+  assert.deepEqual((await call(landingOfferHandler(fakeDb({ setting: { value: 'WELCOME5' }, promo: null })))).body, { offer: null }, 'code doesn’t exist')
+  const expired = fakeDb({ setting: { value: 'WELCOME5' }, promo: { ...WELCOME5, expires_at: '2020-01-01T00:00:00Z' } })
   assert.deepEqual((await call(landingOfferHandler(expired))).body, { offer: null })
   assert.equal((await call(landingOfferHandler(fakeDb()), 'POST')).statusCode, 405)
   assert.equal((await call(landingOfferHandler(null))).statusCode, 500)

@@ -22,8 +22,8 @@ export const SEO_PAGES = [
   {
     path: '/drive',
     title: 'Drive with RideUp — Nassau',
-    description: 'Drive with RideUp in Nassau. Riders pay you cash at drop-off; you keep 70% of every fare and all tips. Your car, your hours. Apply online.',
-    h1: 'Keep 70% of every fare, in cash',
+    description: 'Drive with RideUp in Nassau. Riders pay you cash at drop-off; you keep 80% of every fare and all tips. Your car, your hours. Apply online.',
+    h1: 'Keep 80% of every fare, in cash',
     intro: 'Riders pay you in cash at drop-off. Your car, your hours. No sign-up fee, no lease. Apply online.',
   },
   {

@@ -4,7 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuth, friendlyAuthError, MIN_PASSWORD } from '../lib/useAuth'
 import { safeRedirect } from '../lib/safeRedirect'
 import AccountConversionCard from '../components/AccountConversionCard.vue'
-import { getPendingReferral, setPendingReferral } from '../lib/rewards'
+import { getPendingReferral, setPendingReferral, REFERRALS_ON } from '../lib/rewards'
 import { trackSignUp } from '../lib/adTracking'
 import { toE164, tidyPhone, PHONE_HINT } from '../lib/phone'
 
@@ -166,13 +166,13 @@ const inputClass = 'w-full px-4 py-3.5 bg-[var(--color-surface-secondary)] round
             <p v-if="fieldErrors.password" id="su-password-error" class="text-[var(--color-danger)] text-[13px] mt-1.5 px-1">{{ fieldErrors.password }}</p>
             <p v-else id="su-password-hint" class="text-[12px] text-[var(--color-text-muted)] mt-1.5 px-1">At least {{ MIN_PASSWORD }} characters</p>
           </div>
-          <button v-if="!showReferral" type="button" @click="openReferral"
+          <button v-if="REFERRALS_ON && !showReferral" type="button" @click="openReferral"
                   class="text-[14px] font-semibold text-[var(--color-brand)] min-h-[44px] px-1">Have a friend’s referral code?</button>
-          <div v-else>
+          <div v-else-if="REFERRALS_ON">
             <label for="su-referral" class="block text-[14px] font-medium text-[var(--color-text-secondary)] mb-1.5">Friend’s referral code <span class="font-normal text-[var(--color-text-muted)]">(optional)</span></label>
             <input id="su-referral" v-model="referral" type="text" autocapitalize="characters" autocomplete="off" :class="inputClass" class="uppercase" />
           </div>
-          <p v-if="referral" class="text-[12px] text-[var(--color-brand)] px-1">You’ll get $5 off your first ride.</p>
+          <p v-if="REFERRALS_ON && referral" class="text-[12px] text-[var(--color-brand)] px-1">You’ll get $5 off your first ride.</p>
         </div>
 
         <p v-if="error" class="text-[var(--color-danger)] text-[13px] mb-4" role="alert">{{ error }}</p>
