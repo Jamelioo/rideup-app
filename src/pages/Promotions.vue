@@ -4,7 +4,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import PromoInput from '../components/PromoInput.vue'
 import { formatFare } from '../lib/pricing'
-import { useSavedPromo, savePromo, clearSavedPromo, checkPromo, loadRewards } from '../lib/rewards'
+import { useSavedPromo, savePromo, clearSavedPromo, checkPromo, loadRewards, REFERRALS_ON } from '../lib/rewards'
 import { DEMO_MODE } from '../lib/demoMode'
 
 const router = useRouter()
@@ -51,11 +51,11 @@ function removePromo() {
 
     <div class="px-5 max-w-lg mx-auto w-full flex-1 space-y-8">
       <!-- Credit and referral reward -->
-      <div v-if="rewards && (rewards.credit_cents > 0 || rewards.referral_discount_pending)" class="rounded-2xl bg-[#2b8659]/10 p-4 space-y-1">
+      <div v-if="rewards && (rewards.credit_cents > 0 || (REFERRALS_ON && rewards.referral_discount_pending))" class="rounded-2xl bg-[#2b8659]/10 p-4 space-y-1">
         <p v-if="rewards.credit_cents > 0" class="text-[15px] font-bold">{{ formatFare(rewards.credit_cents) }} RideUp credit</p>
         <p v-if="rewards.credit_cents > 0" class="text-[13px] text-[var(--color-text-secondary)]">Used automatically on your next rides.</p>
-        <p v-if="rewards.referral_discount_pending" class="text-[15px] font-bold">$5.00 off your first ride</p>
-        <p v-if="rewards.referral_discount_pending" class="text-[13px] text-[var(--color-text-secondary)]">From your friend’s referral. Applied automatically when you book.</p>
+        <p v-if="REFERRALS_ON && rewards.referral_discount_pending" class="text-[15px] font-bold">$5.00 off your first ride</p>
+        <p v-if="REFERRALS_ON && rewards.referral_discount_pending" class="text-[13px] text-[var(--color-text-secondary)]">From your friend’s referral. Applied automatically when you book.</p>
       </div>
 
       <div>
@@ -80,7 +80,7 @@ function removePromo() {
         <p v-else class="text-[14px] text-[var(--color-text-muted)]">No promo code added.</p>
       </div>
 
-      <button @click="router.push('/referrals')" class="w-full text-left rounded-2xl border border-[var(--color-border)] p-4">
+      <button v-if="REFERRALS_ON" @click="router.push('/referrals')" class="w-full text-left rounded-2xl border border-[var(--color-border)] p-4">
         <p class="text-[15px] font-bold">Invite friends, get $5</p>
         <p class="text-[13px] text-[var(--color-text-secondary)]">They get $5 off their first ride, you get $5 credit when they finish it.</p>
       </button>

@@ -122,11 +122,11 @@ test('phones: a "See my price" bar follows the reader until the final call to ac
 test('landing answers questions without leaving the page, and offers a free account', async ({ page }) => {
   await page.goto('/')
   const cost = page.locator('details').filter({ hasText: 'How much does a ride cost?' })
-  await expect(cost.getByText(/RideUp Go is \$2 plus \$1\.25 a mile/)).toBeHidden()
+  await expect(cost.getByText(/RideUp Go is \$2\.50 plus \$1\.40 a mile/)).toBeHidden()
   await cost.locator('summary').click()
-  await expect(cost.getByText(/RideUp Go is \$2 plus \$1\.25 a mile/)).toBeVisible()
+  await expect(cost.getByText(/RideUp Go is \$2\.50 plus \$1\.40 a mile/)).toBeVisible()
   await cost.locator('summary').click()
-  await expect(cost.getByText(/RideUp Go is \$2 plus \$1\.25 a mile/)).toBeHidden()
+  await expect(cost.getByText(/RideUp Go is \$2\.50 plus \$1\.40 a mile/)).toBeHidden()
   const pay = page.locator('details').filter({ hasText: 'How do I pay?' })
   await pay.locator('summary').click()
   await expect(pay.getByText(/^In cash, to your driver at drop-off/)).toBeVisible()
@@ -491,11 +491,10 @@ test('signup shows each problem under its field and puts the cursor on the first
   await expect(page.getByText('Please enter your name.')).toHaveCount(0)
 })
 
-test('signup keeps the referral field tucked away and offers booking without an account', async ({ page }) => {
+test('signup has no referral field while referrals are off and offers booking without an account', async ({ page }) => {
   await page.goto('/signup')
   await expect(page.getByLabel(/referral code/)).toHaveCount(0)
-  await page.getByRole('button', { name: 'Have a friend’s referral code?' }).click()
-  await expect(page.getByLabel(/referral code/)).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Have a friend’s referral code?' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Just need a ride? Book without an account' }).click()
   await expect(page).toHaveURL('/book')
 })

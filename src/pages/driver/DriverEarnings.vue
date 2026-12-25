@@ -21,7 +21,7 @@ const PAID = ['captured', 'paid', 'partially_refunded', 'cash_collected']
 const RIDE_COLUMNS = 'id, status, fare_cents, driver_payout_cents, tip_cents, tip_payment_intent_id, payment_status, completed_at, cancelled_at, created_at, dropoff_address, distance_miles, cancel_reason, promo_discount_cents, credit_applied_cents'
 const UNPAID_REPORT_MS = 24 * 3_600_000 // drivers can report an unpaid cash fare this long after drop-off
 
-// Every earning line: completed trips (your 70%), with the cash collected. A trip the rider didn't pay earns nothing
+// Every earning line: completed trips (your 80%), with the cash collected. A trip the rider didn't pay earns nothing
 // (and costs the driver nothing). Tips and fees from before RideUp went cash-only still show on those old trips.
 const items = ref([])
 const summary = ref(null) // driver_earnings_summary: balance and paid out

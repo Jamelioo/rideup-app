@@ -8,7 +8,7 @@
       </div>
     </div>
     <p class="text-sm text-[var(--color-text-secondary)] mb-6">
-      Riders pay drivers in cash, so drivers keep the fares and owe RideUp its share. Each balance is what a driver has earned (70% of paid trips, plus incentives and RideUp-funded discounts) minus the cash they collected and what you’ve already settled.
+      Riders pay drivers in cash, so drivers keep the fares and owe RideUp its share. Each balance is what a driver has earned (80% of paid trips, plus incentives and RideUp-funded discounts) minus the cash they collected and what you’ve already settled.
       A negative balance means the driver owes RideUp: record the cash they hand over with “Record cash received”. A positive one (for example from incentives) is paid by bank transfer, cash or mobile money; record it here so balances and the driver’s earnings page stay correct.
     </p>
 

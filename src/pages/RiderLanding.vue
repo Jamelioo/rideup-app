@@ -12,7 +12,8 @@ import { setTripDraft } from '../lib/tripDraft'
 import { loadGoogleMaps } from '../lib/useGoogleMaps'
 import { DEMO_MODE } from '../lib/demoMode'
 import { CANCEL_GRACE_SECONDS, DRIVER_CANCEL_CREDIT_CENTS, FREE_WAIT_SECONDS } from '../lib/policy'
-import { calculateFare, formatFare, formatAmount, RATES, AIRPORT_FEE_CENTS, BOOKING_FEE_CENTS } from '../lib/pricing'
+import { calculateFare, formatFare, formatAmount, RATES, AIRPORT_FEE_CENTS, AIRPORT_MIN_FARE_CENTS, BOOKING_FEE_CENTS } from '../lib/pricing'
+import { REFERRALS_ON } from '../lib/discounts'
 
 // Booking first, sign-up second. The offer, the promise and the answers only say what the app really does.
 const router = useRouter()
@@ -132,7 +133,7 @@ const steps = computed(() => [
 
 const go = RATES.standard
 const faqs = computed(() => [
-  { q: 'How much does a ride cost?', a: `You see the exact price before you book. RideUp Go is ${formatAmount(go.base)} plus ${formatAmount(go.perMile)} a mile and ${formatAmount(go.perMinute)} a minute (${formatAmount(go.minimum)} minimum), plus a ${formatAmount(BOOKING_FEE_CENTS)} booking fee. Airport pickups add ${formatAmount(AIRPORT_FEE_CENTS)}. At busy times it can cost more, and you see that before you book too.` },
+  { q: 'How much does a ride cost?', a: `You see the exact price before you book. RideUp Go is ${formatAmount(go.base)} plus ${formatAmount(go.perMile)} a mile and ${formatAmount(go.perMinute)} a minute (${formatAmount(go.minimum)} minimum), plus a ${formatAmount(BOOKING_FEE_CENTS)} booking fee. Airport pickups add ${formatAmount(AIRPORT_FEE_CENTS)} and start at ${formatAmount(AIRPORT_MIN_FARE_CENTS)}. At busy times it can cost more, and you see that before you book too.` },
   { q: 'Do I need an account or the app?', a: 'No. Book right here in your browser as a guest with just your name and mobile number. A free account saves your details and trips for next time.' },
   { q: 'How do I pay?', a: 'In cash, to your driver at drop-off: the price you saw when you booked, less any promo or credit. No card needed. Exact change helps, and you get a receipt once your driver confirms it.' },
   { q: 'How soon will a driver get to me?', a: 'It depends on how many drivers are near you. Before you book, the booking screen shows whether a driver can come and about how many minutes away they are. Then you follow your car on the map.' },
@@ -140,7 +141,7 @@ const faqs = computed(() => [
   { q: 'Is RideUp safe?', a: 'Every driver is approved by RideUp before their first trip. You see their name, photo, car and plate before pickup, you can share your trip live with family, and you can call for help from the trip screen.' },
   { q: 'Can I cancel?', a: `Yes, and it’s always free. Please cancel early: after a driver has been on the way for ${graceLabel}, it counts as a late cancellation, and two late cancellations or missed pickups in 30 days pause booking on your account. ` },
   { q: 'What if my driver cancels?', a: `${guaranteeLine} You don’t need to do anything: you’ll see the new driver on your screen.${credit ? ' The credit is given once every 24 hours and comes off your next booking automatically.' : ''}` },
-  { q: 'Can I book for someone else, or from the airport?', a: `Yes. Tap “Someone else?” when you book and we’ll text them the driver’s details. At the airport, book from arrivals; airport pickups add ${formatAmount(AIRPORT_FEE_CENTS)}.` },
+  { q: 'Can I book for someone else, or from the airport?', a: `Yes. Tap “Someone else?” when you book and we’ll text them the driver’s details. At the airport, book from arrivals; airport pickups add ${formatAmount(AIRPORT_FEE_CENTS)} and start at ${formatAmount(AIRPORT_MIN_FARE_CENTS)}.` },
 ])
 
 // The offer stack at the end of the page: everything the first ride includes, the discount first when there is one.
@@ -154,7 +155,7 @@ const firstRideStack = computed(() => [
 
 const accountPerks = computed(() => [
   { title: 'Book faster', text: 'Your name, number and saved places are ready for next time.' },
-  { title: '$5 for every friend', text: 'Friends get $5 off their first ride with your code, and you get $5 credit when they ride.' },
+  ...(REFERRALS_ON ? [{ title: '$5 for every friend', text: 'Friends get $5 off their first ride with your code, and you get $5 credit when they ride.' }] : []),
   { title: 'Trips and receipts', text: 'Every trip and receipt in one place.' },
 ])
 
@@ -454,7 +455,7 @@ const showStickyCta = computed(() => !heroInView.value && !finalReached.value)
         </div>
         <div>
           <p class="inline-block bg-[#2b8659]/20 text-[#6fdca6] text-[12px] font-bold px-3 py-1 rounded-full mb-3 uppercase tracking-wide">Drive with us</p>
-          <h2 id="drive-title" class="text-[28px] sm:text-[35px] font-bold leading-[1.14] text-white mb-3">Keep 70% of every trip fare</h2>
+          <h2 id="drive-title" class="text-[28px] sm:text-[35px] font-bold leading-[1.14] text-white mb-3">Keep 80% of every trip fare</h2>
           <p class="text-white/75 text-[16px] leading-[1.5] mb-5">Riders pay you in cash at drop-off. Drive on your own schedule: no shifts, no minimums, no lease.</p>
           <ul class="flex flex-wrap gap-x-5 gap-y-2 mb-6 text-[14px] text-white/80">
             <li class="flex items-center gap-1.5"><svg class="w-4 h-4 text-[#4cc48a]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>Flexible hours</li>

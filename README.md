@@ -10,10 +10,10 @@ Without Supabase keys the app runs in **demo mode** (sample data, no backend) so
 ## What it does
 
 **Riders**
-- Book with Google Places search, see upfront prices for Go ($2.00 + $1.25/mile + $0.35/min with live traffic, $10 minimum, plus a $2.50 booking fee and a $3 LPIA pickup fee; XL and Premium appear once an admin turns them on), promo codes and referrals ($5 off a friend's first ride, $5 credit to the referrer), book as a
+- Book with Google Places search, see upfront prices for Go ($2.50 + $1.40/mile + $0.35/min with live traffic, $11 minimum, plus a $2 booking fee; LPIA pickups add $5 and cost at least $24; XL and Premium appear once an admin turns them on), promo codes, referrals (off since migration 023; turn on with `app_settings.referral_rewards` and `REFERRALS_ON`), book as a
   guest (name and mobile number only) or with an account, schedule rides.
-- First-ride offer: every new visitor gets a code automatically (WELCOME5, $5 off; Admin › Promos picks the code
-  or turns it off), shown on the home and airport pages. Popular trips open booking with the route filled in and
+- First-ride offer: when Admin › Promos picks a code, every new visitor gets it automatically (none by default;
+  WELCOME5 was turned off in migration 023), shown on the home and airport pages. Popular trips open booking with the route filled in and
   priced (`/book?from=airport&to=cable-beach`, places in `src/lib/places.js`).
 - Live trip screen: driver photo, car and big plate, live ETA, wait timer at pickup, call and in-app chat (phone and
   chat only while the trip is active; chat stays open 30 minutes after drop-off for lost items).
@@ -68,7 +68,7 @@ npm install
 
 1. Create a project at [supabase.com/dashboard](https://supabase.com/dashboard).
 2. In **SQL Editor**, run these files **in order**: `supabase-schema.sql`, then everything in
-   `supabase/migrations/` (`001` … `021`). Each migration can be re-run safely.
+   `supabase/migrations/` (`001` … `023`). Each migration can be re-run safely.
 3. Make yourself an admin (SQL Editor, use your account's email):
    ```sql
    update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
@@ -158,7 +158,7 @@ Riders pay the driver in cash at drop-off; there are no card payments, holds, ca
 fees. Guests book with a name and mobile number. Two late cancellations or missed pickups in 30 days, or a driver's
 unpaid-fare report, pause booking for the rider and their other accounts on the same phone (`riders.cash_blocked`,
 migrations 019 and 021); an admin turns it back on in Users. Refunds are given as RideUp credit. Drivers keep the
-cash, so RideUp's 30% (less RideUp-funded discounts) comes off their balance; record cash they hand over in Payouts.
+cash, so RideUp's 20% (less RideUp-funded discounts) comes off their balance; record cash they hand over in Payouts.
 
 ## Develop and test
 

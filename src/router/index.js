@@ -4,7 +4,7 @@ import { watch } from 'vue'
 import { useAuth } from '../lib/useAuth'
 import { useDriver } from '../lib/useDriver'
 import { DEMO_MODE } from '../lib/demoMode'
-import { setPendingReferral } from '../lib/rewards'
+import { setPendingReferral, REFERRALS_ON } from '../lib/rewards'
 import { SITE, seoPageFor } from '../lib/seoPages.js'
 
 // Eager: landing + main booking (first paint)
@@ -78,7 +78,7 @@ const routes = [
   { path: '/support', name: 'support', component: Support, meta: { title: 'Help — RideUp' } },
   { path: '/trusted-contacts', name: 'trusted-contacts', component: TrustedContacts, meta: { requiresAuth: true, title: 'Trusted Contacts — RideUp' } },
   { path: '/promotions', name: 'promotions', component: Promotions, meta: { requiresAuth: true, title: 'Promotions — RideUp' } },
-  { path: '/referrals', name: 'referrals', component: Referrals, meta: { requiresAuth: true, title: 'Invite Friends — RideUp' } },
+  { path: '/referrals', name: 'referrals', component: Referrals, beforeEnter: () => (REFERRALS_ON ? true : '/promotions'), meta: { requiresAuth: true, title: 'Invite Friends — RideUp' } },
   { path: '/about', name: 'about', component: About, meta: { title: 'About — RideUp' } },
   { path: '/airport', name: 'airport', component: AirportLanding, meta: { title: 'Nassau Airport Rides — RideUp', public: true } },
   { path: '/track/:token', name: 'track-trip', component: TrackTrip, meta: { title: 'Live Trip — RideUp', public: true } },
@@ -88,7 +88,7 @@ const routes = [
   { path: '/payment-success', redirect: '/book' },
   { path: '/split/:splitId', redirect: '/my-rides' },
   // Referral links (rideupnassau.com/r/RIDEXXXXX): remember the code, then sign up. It's applied once the
-  // friend has an account (App.vue), giving them $5 off their first ride.
+  // friend has an account (App.vue), giving them $5 off their first ride while referrals are on (REFERRALS_ON).
   {
     path: '/r/:code',
     name: 'referral-link',

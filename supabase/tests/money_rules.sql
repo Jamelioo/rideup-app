@@ -36,11 +36,12 @@ select id as rn from riders where auth_user_id = '00000000-0000-0000-0000-000000
 select id as rt from riders where auth_user_id = '00000000-0000-0000-0000-0000000000a3' \gset
 select id as rf from riders where auth_user_id = '00000000-0000-0000-0000-0000000000a4' \gset
 select referral_code as acode from riders where id = :'ra' \gset
-select pg_temp.check(exists (select 1 from promo_codes where code = 'WELCOME5' and active and first_ride_only and amount_cents = 500)
-  and (select value from app_settings where key = 'landing_promo') = '"WELCOME5"'::jsonb,
-  'out of the box, the landing page offers WELCOME5: $5 off a first ride');
+select pg_temp.check(exists (select 1 from promo_codes where code = 'WELCOME5' and not active)
+  and (select value from app_settings where key = 'landing_promo') = '""'::jsonb
+  and not public.setting_enabled('referral_rewards'),
+  'out of the box, no discounts: WELCOME5 off, no landing page offer, no referral rewards');
 insert into promo_codes (code, amount_cents, first_ride_only) values ('WELCOME5', 500, true), ('BIG', 5000, false)
-on conflict (code) do update set amount_cents = excluded.amount_cents, first_ride_only = excluded.first_ride_only;
+on conflict (code) do update set amount_cents = excluded.amount_cents, first_ride_only = excluded.first_ride_only, active = true;
 
 -- A has one past trip, so A is not a first-time rider.
 insert into rides (rider_id, driver_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare_cents, status, payment_status, completed_at)
@@ -51,7 +52,7 @@ set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-00000000
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes)
 values ('70000000-0000-0000-0000-000000000001', :'ra', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16);
 reset role; select pg_temp.as_server();
-select pg_temp.check(fare_cents = 1560 and driver_payout_cents = 917 and booking_fee_cents = 250, 'Go 4.4 mi / 16 min = $15.60 (incl. $2.50 booking fee), driver $9.17 (70%)')
+select pg_temp.check(fare_cents = 1626 and driver_payout_cents = 1141 and booking_fee_cents = 200, 'Go 4.4 mi / 16 min = $16.26 (incl. $2 booking fee), driver $11.41 (80%)')
   from rides where id = '70000000-0000-0000-0000-000000000001';
 update rides set status = 'cancelled' where id = '70000000-0000-0000-0000-000000000001';
 
@@ -59,16 +60,25 @@ set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-00000000
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes, fare_cents)
 values ('70000000-0000-0000-0000-000000000002', :'ra', 25.0392, -77.4655, 25.08, -77.33, 'LPIA', 'b', 10, 25, 1);
 reset role; select pg_temp.as_server();
-select pg_temp.check(fare_cents = 2875 and airport_fee_cents = 300, 'LPIA pickup adds $3; the app can''t set its own fare')
+select pg_temp.check(fare_cents = 3225 and airport_fee_cents = 500, 'LPIA pickup adds $5; the app can''t set its own fare')
   from rides where id = '70000000-0000-0000-0000-000000000002';
 update rides set status = 'cancelled' where id = '70000000-0000-0000-0000-000000000002';
+
+set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes)
+values ('70000000-0000-0000-0000-000000000022', :'ra', 25.0392, -77.4655, 25.05, -77.46, 'LPIA', 'b', 1, 3);
+reset role; select pg_temp.as_server();
+select pg_temp.check(fare_cents = 2400 and airport_fee_cents = 500 and driver_payout_cents = 1760,
+  'a short LPIA pickup costs the $24 airport minimum, driver $17.60')
+  from rides where id = '70000000-0000-0000-0000-000000000022';
+update rides set status = 'cancelled' where id = '70000000-0000-0000-0000-000000000022';
 
 \echo '== Promo codes and abuse checks'
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes, promo_code)
 values ('70000000-0000-0000-0000-000000000003', :'ra', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16, 'big');
 reset role; select pg_temp.as_server();
-select pg_temp.check(fare_cents - promo_discount_cents - credit_applied_cents = 100 and driver_payout_cents = 917,
+select pg_temp.check(fare_cents - promo_discount_cents - credit_applied_cents = 100 and driver_payout_cents = 1141,
   'a promo bigger than the fare leaves the rider paying $1; driver still paid on the full fare')
   from rides where id = '70000000-0000-0000-0000-000000000003';
 update rides set status = 'cancelled' where id = '70000000-0000-0000-0000-000000000003';
@@ -91,9 +101,16 @@ exception when sqlstate '22023' then raise notice 'ok  self-referral through a s
 end $$;
 reset role; select pg_temp.as_server();
 
-\echo '== Referral: $5 off the first ride, $5 credit to the referrer'
+\echo '== Referral: off by default; when turned on, $5 off the first ride and $5 credit to the referrer'
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 select public.redeem_referral(:'acode') is not null as referred \gset
+insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes)
+values ('70000000-0000-0000-0000-000000000024', :'rn', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16);
+reset role; select pg_temp.as_server();
+select pg_temp.check(promo_code is null and promo_discount_cents = 0, 'referral rewards off: no $5 off') from rides where id = '70000000-0000-0000-0000-000000000024';
+update rides set status = 'cancelled' where id = '70000000-0000-0000-0000-000000000024';
+update app_settings set value = 'true'::jsonb where key = 'referral_rewards';
+set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes)
 values ('70000000-0000-0000-0000-000000000004', :'rn', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16);
 reset role; select pg_temp.as_server();
@@ -101,6 +118,7 @@ select pg_temp.check(promo_code = 'REFERRAL' and promo_discount_cents = 500, 're
 update rides set status = 'completed', driver_id = '20000000-0000-0000-0000-0000000000d2', payment_status = 'captured'
  where id = '70000000-0000-0000-0000-000000000004';
 select pg_temp.check(credit_cents = 500, 'referrer credited $5 when the friend''s first trip completes') from riders where id = :'ra';
+update app_settings set value = 'false'::jsonb where key = 'referral_rewards';
 
 \echo '== Busy-time pricing'
 insert into rides (rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, status) values
@@ -120,8 +138,8 @@ end $$;
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes, surge_multiplier)
 values ('70000000-0000-0000-0000-000000000005', :'ra', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16, 1.5);
 reset role; select pg_temp.as_server();
-select pg_temp.check(fare_cents = 1953 and surge_multiplier = 1.30 and driver_payout_cents = 1192,
-  'busy fare $19.53 at the server''s 1.3× (not the 1.5× the app sent); driver keeps 70%')
+select pg_temp.check(fare_cents = 2054 and surge_multiplier = 1.30 and driver_payout_cents = 1483,
+  'busy fare $20.54 at the server''s 1.3× (not the 1.5× the app sent); driver keeps 80%')
   from rides where id = '70000000-0000-0000-0000-000000000005';
 update rides set status = 'cancelled' where status = 'requested' or id = '70000000-0000-0000-0000-000000000005';
 
@@ -130,7 +148,7 @@ set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-00000000
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes, stop_address, stop_lat, stop_lng)
 values ('70000000-0000-0000-0000-000000000006', :'ra', 25.04, -77.35, 25.04, -77.30, 'a', 'b', 1, 1, 'Stop', 25.08, -77.33);
 reset role; select pg_temp.as_server();
-select pg_temp.check(distance_miles = 6.38 and fare_cents = 1799, 'a stop is priced through the stop, plus 3 minutes')
+select pg_temp.check(distance_miles = 6.38 and fare_cents = 1895, 'a stop is priced through the stop, plus 3 minutes')
   from rides where id = '70000000-0000-0000-0000-000000000006';
 
 \echo '== Trip check-ins'
@@ -160,11 +178,11 @@ select pg_temp.check(safety_checkin_ok_at is not null and last_moved_at is not n
 insert into driver_quests (title, trips_required, reward_cents, starts_at, ends_at) values ('Test boost', 1, 2000, now() - interval '1 hour', now() + interval '1 day');
 select balance_cents as before_balance from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d1') \gset
 update rides set status = 'completed', payment_status = 'captured' where id = '70000000-0000-0000-0000-000000000006';
-select pg_temp.check(balance_cents = :before_balance + 1084 + 2000, 'trip ($10.84 driver share) and the $20 incentive added to the balance')
+select pg_temp.check(balance_cents = :before_balance + 1356 + 2000, 'trip ($13.56 driver share) and the $20 incentive added to the balance')
   from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d1');
 insert into ride_refunds (ride_id, target, method, amount_cents, driver_deduction_cents, reason)
 values ('70000000-0000-0000-0000-000000000006', 'fare', 'card', 500, 400, 'Longer route');
-select pg_temp.check(balance_cents = :before_balance + 1084 + 2000 - 400, 'a driver-fault refund takes the driver''s share off the balance')
+select pg_temp.check(balance_cents = :before_balance + 1356 + 2000 - 400, 'a driver-fault refund takes the driver''s share off the balance')
   from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d1');
 
 \echo '== Who can see what'
@@ -332,7 +350,7 @@ select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-
 insert into rides (id, rider_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, pickup_address, dropoff_address, distance_miles, duration_minutes)
 values ('7c000000-0000-0000-0000-000000000008', :'rc3', 25.04, -77.35, 25.08, -77.33, 'a', 'b', 4.4, 16);
 reset role; select pg_temp.as_server();
-select pg_temp.check(payment_method = 'cash' and fare_cents = 1560, 'a guest with a name and mobile number books, paying cash at drop-off')
+select pg_temp.check(payment_method = 'cash' and fare_cents = 1626, 'a guest with a name and mobile number books, paying cash at drop-off')
   from rides where id = '7c000000-0000-0000-0000-000000000008';
 update rides set status = 'cancelled' where id = '7c000000-0000-0000-0000-000000000008';
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000c1');
@@ -360,11 +378,11 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok  riders can''t change how a booked ride is paid';
 end $$;
 reset role; select pg_temp.as_server();
-select pg_temp.check(payment_method = 'cash' and payment_status is null and fare_cents = 1560,
+select pg_temp.check(payment_method = 'cash' and payment_status is null and fare_cents = 1626,
   'a rider books at the same fare; the app can''t mark it paid')
   from rides where id = '7c000000-0000-0000-0000-000000000002';
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000d3');
-select pg_temp.check(payment_method = 'cash' and cash_due_cents = 1560, 'drivers see how much cash to collect')
+select pg_temp.check(payment_method = 'cash' and cash_due_cents = 1626, 'drivers see how much cash to collect')
   from public.open_ride_requests(25.05, -77.34, 25) where id = '7c000000-0000-0000-0000-000000000002';
 reset role; select pg_temp.as_server();
 update drivers set accept_cash = false where id = '20000000-0000-0000-0000-0000000000d3';
@@ -464,14 +482,14 @@ update driver_quests set active = false;
 insert into rides (id, rider_id, driver_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare_cents, booking_fee_cents, status, payment_method, payment_status, accepted_at)
 values ('7c000000-0000-0000-0000-000000000007', :'rc5', '20000000-0000-0000-0000-0000000000d3', 25.04, -77.35, 25.08, -77.33, 2000, 250, 'in_progress', 'cash', 'cash_due', now() - interval '20 minutes');
 update rides set status = 'completed', payment_status = 'cash_collected' where id = '7c000000-0000-0000-0000-000000000007';
-select pg_temp.check(earned_cents = 1225 and balance_cents = -775 and paid_out_cents = 0 and paid_trips = 1,
-  'a $20 cash trip: the driver earned $12.25 and holds $20, so they owe RideUp $7.75')
+select pg_temp.check(earned_cents = 1400 and balance_cents = -600 and paid_out_cents = 0 and paid_trips = 1,
+  'a $20 cash trip: the driver earned $14 (80% after the booking fee) and holds $20, so they owe RideUp $6')
   from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
 update rides set tip_cents = 300, tip_payment_intent_id = 'pi_tip_cash' where id = '7c000000-0000-0000-0000-000000000007';
-select pg_temp.check(balance_cents = -475, 'an old card tip on a cash trip goes to the driver') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
+select pg_temp.check(balance_cents = -300, 'an old card tip on a cash trip goes to the driver') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
 select pg_temp.check(public.account_deletion_blocker('00000000-0000-0000-0000-0000000000d3') = 'cash_owed', 'a driver who owes RideUp cash can''t delete yet');
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', '{"role":"admin"}');
-insert into driver_payouts (driver_id, amount_cents, method, note) values ('20000000-0000-0000-0000-0000000000d3', -475, 'cash', 'Cash handed over');
+insert into driver_payouts (driver_id, amount_cents, method, note) values ('20000000-0000-0000-0000-0000000000d3', -300, 'cash', 'Cash handed over');
 do $$ begin
   insert into driver_payouts (driver_id, amount_cents) values ('20000000-0000-0000-0000-0000000000d3', 0);
   raise exception 'FAIL: a $0 payout was recorded';
@@ -484,7 +502,7 @@ select pg_temp.check(public.account_deletion_blocker('00000000-0000-0000-0000-00
 insert into rides (id, rider_id, driver_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare_cents, booking_fee_cents, status, payment_status, completed_at)
 values ('7c000000-0000-0000-0000-00000000000b', :'rc5', '20000000-0000-0000-0000-0000000000d3', 25.04, -77.35, 25.08, -77.33, 1560, 250, 'completed', 'captured', now());
 update rides set payment_method = 'card' where id = '7c000000-0000-0000-0000-00000000000b'; -- a card trip from before cash only
-select pg_temp.check(balance_cents = 917, 'an old card trip is owed to the driver as before') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
+select pg_temp.check(balance_cents = 1048, 'an old card trip is owed to the driver as before') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
 set role authenticated; select pg_temp.as_user('00000000-0000-0000-0000-0000000000ad', '{"role":"admin"}');
 select pg_temp.check(sum(cash_trips) = 1 and sum(cash_cents) = 2000, 'the money summary shows cash trips and the cash drivers collected')
   from public.admin_money_summary(current_date - 1, current_date + 1);
@@ -493,7 +511,7 @@ reset role; select pg_temp.as_server();
 \echo '== Cash: a rider who didn''t pay'
 insert into rides (rider_id, driver_id, pickup_lat, pickup_lng, dropoff_lat, dropoff_lng, fare_cents, booking_fee_cents, status, payment_method, payment_status, completed_at)
 values (:'rc5', '20000000-0000-0000-0000-0000000000d3', 25.04, -77.35, 25.08, -77.33, 1800, 250, 'completed', 'cash', 'cash_unpaid', now());
-select pg_temp.check(balance_cents = 917, 'an unpaid cash trip doesn''t add to what the driver owes RideUp') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
+select pg_temp.check(balance_cents = 1048, 'an unpaid cash trip doesn''t add to what the driver owes RideUp') from public.driver_earnings_summary('20000000-0000-0000-0000-0000000000d3');
 select pg_temp.check(public.account_deletion_blocker('00000000-0000-0000-0000-0000000000c5') = 'cash_unpaid', 'a rider with an unpaid cash trip can''t delete their account to avoid it');
 
 \echo '== Booking funnel'

@@ -5,10 +5,10 @@ import { formatAmount } from './pricing.js'
 // the app (src/lib/landingOffer.js). The database still checks each rider's own rules (first ride, same phone)
 // when they book.
 
-export const DEFAULT_LANDING_PROMO = 'WELCOME5'
+export const DEFAULT_LANDING_PROMO = ''
 
-// The app_settings.landing_promo row → the featured code: WELCOME5 until an admin picks another, '' for
-// "No landing offer".
+// The app_settings.landing_promo row → the featured code: none until an admin picks one (migration 023 turned
+// WELCOME5 off), '' for "No landing offer".
 export function featuredCode(row) {
   if (!row) return DEFAULT_LANDING_PROMO
   return typeof row.value === 'string' ? row.value.trim().toUpperCase() : ''

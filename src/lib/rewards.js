@@ -5,7 +5,7 @@ import { apiPost } from './api'
 // Promo codes and referrals. The database (migration 009) decides the real discount when a ride is booked;
 // this file only previews it with the same rules, and remembers a code the rider entered for their next ride.
 
-export { REFERRAL_DISCOUNT_CENTS, MIN_CHARGE_CENTS, previewDiscounts, chargeOf } from './discounts.js'
+export { REFERRAL_DISCOUNT_CENTS, REFERRALS_ON, MIN_CHARGE_CENTS, previewDiscounts, chargeOf } from './discounts.js'
 
 const PROMO_KEY = 'rideup_promo'
 const REF_KEY = 'rideup_ref'
